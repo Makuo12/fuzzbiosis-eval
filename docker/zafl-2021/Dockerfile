@@ -19,8 +19,11 @@ ARG ZIPR_COMMIT=9aeedad8
 ARG ZAFL_COMMIT=691d2c3e
 ENV DEBIAN_FRONTEND=noninteractive TZ=UTC
 
+# build-essential: Zipr's SConscript builds capstone with `make` and keystone
+# with CMake ("Unix Makefiles"); --no-install-recommends leaves make out.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates git sudo lsb-release rsync wget file time python3 \
+        ca-certificates git sudo lsb-release rsync wget file time \
+        python3 python-is-python3 build-essential make \
         scons bison flex gcc g++ nasm sharutils gcc-multilib g++-multilib \
         autoconf libelf-dev coreutils makeself cmake pkg-config \
         postgresql postgresql-client libpqxx-dev libxml2-dev dpkg fakeroot \
