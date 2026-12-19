@@ -43,8 +43,11 @@ RUN git clone https://git.zephyr-software.com/opensrc/zipr.git /opt/ps_zipr \
     && git submodule sync --recursive && git submodule update --init --recursive \
     && git log -1 --format='zipr %H %ad' --date=short
 
+# PEDI (Zipr's installer) needs manifest.txt.config, made by --setup; the labels
+# are those of Zipr's 2021 cicd_testing/deploy.sh (ps, zipr, stars: no IDA).
 RUN cd /opt/ps_zipr && . ./set_env_vars \
     && sudo -E ./get-peasoup-packages.sh all \
+    && $PEDI_HOME/pedi --setup -m manifest.txt -l ps -l zipr -l stars -i $PS_INSTALL \
     && ./build-all.sh \
     && sudo service postgresql start \
     && ./postgres_setup.sh \
