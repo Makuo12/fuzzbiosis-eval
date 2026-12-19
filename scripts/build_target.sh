@@ -101,7 +101,9 @@ build_fuzzbiosis() {
     local d="$T/fuzzbiosis" OUT="$T/fuzzbiosis/output" AFLPP="$T/fuzzbiosis/AFLplusplus"
     local PERF_FLAGS="-O3 -funroll-loops -DNDEBUG -fno-stack-protector -fomit-frame-pointer -fno-semantic-interposition -fvisibility=hidden"
     local FSRV_COVS="${FSRV_COVS:-block edge all}" REENTRANT_COV="${REENTRANT_COV:-all}"
-    local TARGET_LIBS; TARGET_LIBS="$(recipe_var FB_LIBS)"
+    # -lstdc++ always: the closure runtime (track.o) tracks the C++ heap.
+    # The recipe adds what the target itself links with.
+    local TARGET_LIBS; TARGET_LIBS="-lstdc++ $(recipe_var FB_LIBS)"
     local LINK_FLAGS=(-no-pie)
     [[ -f "$wrap/build/Fuzzbiosis.so" ]] || { echo "run scripts/build_fuzzers.sh fuzzbiosis first" >&2; return 1; }
 

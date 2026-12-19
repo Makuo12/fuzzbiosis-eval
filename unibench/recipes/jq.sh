@@ -7,7 +7,8 @@
 # fuzzer instruments in full.
 
 BIN=jq            # binary, relative to the build directory
-FB_LIBS="-lm"     # libraries the Fuzzbiosis link needs (extract-bc gives jq's own code only)
+FB_LIBS="-lm"     # libraries jq links with, added to -lstdc++ for the Fuzzbiosis link
+                  # (extract-bc gives jq's own code only)
 
 recipe_build() {
     ./configure --disable-shared --disable-docs --disable-maintainer-mode \
