@@ -4,6 +4,8 @@
 #
 #   scripts/lab/zafl_target.sh jq
 #
+# Uses the 2021 ZAFL+Zipr image (docker/zafl-2021, built by
+# scripts/lab/build_image.sh): HeXcite's mapper needs the rewriter of its time.
 # Docker only: the ZAFL image starts PostgreSQL with sudo, which Apptainer
 # cannot do, so this step runs on the lab machine and its output
 # (unibench/targets/<prog>/hexcite/) is copied to Owl with the other builds.
@@ -26,7 +28,7 @@ mkdir -p "$root/logs/build/$prog"
 log="$root/logs/build/$prog/zafl.log"
 
 zafl() { docker run --rm --platform linux/amd64 -v "$d:/io" "$ZAFL_IMAGE" "$@"; }
-zafl_sh() { docker run --rm --platform linux/amd64 -v "$d:/io" --entrypoint /bin/bash "$ZAFL_IMAGE" -c "$1"; }
+zafl_sh() { docker run --rm --platform linux/amd64 -v "$d:/io" "$ZAFL_IMAGE" --shell "$1"; }
 
 {
     rm -rf "$d/oracle" "$d/tracer" "$d/oracle.zafl" "$d/tracer.zafl" "$d/libzafl"
@@ -52,4 +54,8 @@ rel="${d#$root/}"
 found=$(grep -c '^Found' "$d/hexcite.maplog" || true)
 errs=$(grep -c '^ERR_' "$d/hexcite.maplog" || true)
 entries=$(grep -vc '^#' "$d/hexcite.map" || true)
+if [[ "$found" -eq 0 || "$errs" -gt "$found" ]]; then
+    echo "$prog hexcite ... FAILED mapping (mapped: $found; errors: $errs; see ${d#$root/}/hexcite.maplog)"
+    exit 1
+fi
 echo "$prog hexcite ... ok (map entries: $entries; mapped: $found; mapping errors: $errs)"

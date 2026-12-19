@@ -7,7 +7,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$root/docker/versions.env"
 docker build --platform linux/amd64 -t "$EVAL_IMAGE" "$root/docker"
-docker pull --platform linux/amd64 "$ZAFL_IMAGE"
+docker build --platform linux/amd64 -t "$ZAFL_IMAGE" "$root/docker/zafl-2021"
 if [[ "${SAVE:-0}" == 1 ]]; then
     mkdir -p "$root/images"
     docker save "$EVAL_IMAGE" -o "$root/images/$EVAL_IMAGE.tar"
