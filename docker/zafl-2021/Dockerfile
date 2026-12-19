@@ -14,6 +14,9 @@
 #   docker build --platform linux/amd64 -t fuzzbiosis-zafl2021 docker/zafl-2021
 #   docker run --rm -v <dir>:/io fuzzbiosis-zafl2021 /io/bin /io/bin.zafl [zafl.sh args]
 FROM ubuntu:20.04
+# Zipr's and ZAFL's set_env_vars are bash ([[ ]]); /bin/sh (dash) leaves
+# PS_INSTALL unset.
+SHELL ["/bin/bash", "-c"]
 
 ARG ZIPR_COMMIT=9aeedad8
 ARG ZAFL_COMMIT=691d2c3e
