@@ -107,10 +107,25 @@ build_fuzzbiosis() {
 
     # 1. whole-program bitcode. -fno-common: every global gets a real
     # definition, so the redirect pass can place it in __cls_glob.
+    # Non-PIE: wllvm drops -no-pie (not in its flag table) and Ubuntu's
+    # clang links PIE by default, so wllvm calls a clang wrapper that adds
+    # -no-pie to every link (and leaves compile-only calls alone).
+    local tb="$d/toolbin"; mkdir -p "$tb"
+    for c in clang clang++; do
+        cat > "$tb/$c-nopie" <<WRAP
+#!/bin/sh
+for a in "\$@"; do case "\$a" in -c|-S|-E|-emit-llvm) exec $BIN_PATH/$c "\$@" ;; esac; done
+exec $BIN_PATH/$c "\$@" -no-pie
+WRAP
+        chmod +x "$tb/$c-nopie"
+    done
+    PATH="$tb:$PATH" LLVM_CC_NAME=clang-nopie LLVM_CXX_NAME=clang++-nopie \
     CC=wllvm CXX=wllvm++ \
     CFLAGS="$OPT -I$wrap/include -fno-pie -fno-common" \
-    CXXFLAGS="$OPT -I$wrap/include -fno-pie -fno-common" LDFLAGS="-no-pie" \
+    CXXFLAGS="$OPT -I$wrap/include -fno-pie -fno-common" LDFLAGS="" \
         run_recipe "$d"
+    file "$d/$(basename "$(recipe_var BIN)")" | grep -q 'LSB executable' \
+        || { echo "wllvm build is not a non-PIE executable" >&2; return 1; }
     rm -rf "$OUT"; mkdir -p "$OUT"
     extract-bc "$d/build/$(recipe_var BIN)" -o "$OUT/whole_program.bc"
 
