@@ -47,5 +47,9 @@ rel="${d#$root/}"
 "$root/scripts/lab/in-container.sh" python3 fuzzers/hexcite/hexcite-mapper.py \
     "$rel/oracle" "$rel/tracer" "$rel/hexcite.map" "$rel/hexcite.maplog" >>"$log" 2>&1 \
     || { echo "hexcite-mapper FAILED (see ${log#$root/})"; exit 1; }
-errs=$(wc -l < "$d/hexcite.maplog" 2>/dev/null || echo 0)
-echo "$prog hexcite ... ok (mapping errors: $errs; a few are normal, many are not)"
+# The maplog lists every mapped block ("Found ...") as well as the
+# discrepancies (ERR_ZERO / ERR_MULT): count them separately.
+found=$(grep -c '^Found' "$d/hexcite.maplog" || true)
+errs=$(grep -c '^ERR_' "$d/hexcite.maplog" || true)
+entries=$(grep -vc '^#' "$d/hexcite.map" || true)
+echo "$prog hexcite ... ok (map entries: $entries; mapped: $found; mapping errors: $errs)"
