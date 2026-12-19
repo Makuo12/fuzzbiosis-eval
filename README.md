@@ -19,13 +19,16 @@ magma-v1.3/     Magma v1.3 (HexHive/magma PR #180)
 ## Get it
 
 ```bash
-git clone --recursive https://github.com/Makuo12/fuzzbiosis-eval.git
+git clone https://github.com/Makuo12/fuzzbiosis-eval.git
 cd fuzzbiosis-eval
+git submodule update --init      # one level only: not --recursive
 unibench/scripts/common/extract.sh
 ```
 
 The fuzzers and UniBench are git submodules pinned to the commits in
-`VERSIONS.md`.
+`VERSIONS.md`. Do not use `--recursive`: AFL++ has its own submodules
+(QEMU, Nyx, Unicorn, CoreSight, ...), several GB that the evaluation does not
+use, since only AFL++'s LLVM mode is built.
 
 ## Quick start
 
