@@ -1,0 +1,17 @@
+[submodule "fuzzers/aflplusplus"]
+	path = fuzzers/aflplusplus
+	url = https://github.com/AFLplusplus/AFLplusplus.git
+[submodule "fuzzers/hexcite"]
+	path = fuzzers/hexcite
+	url = https://github.com/FoRTE-Research/HeXcite.git
+[submodule "fuzzers/fuzzbiosis/AFLplusplus"]
+	path = fuzzers/fuzzbiosis/AFLplusplus
+	url = https://github.com/Makuo12/AFLplusplus.git
+	branch = fuzzbiosis
+[submodule "fuzzers/fuzzbiosis/instrument"]
+	path = fuzzers/fuzzbiosis/instrument
+	url = https://github.com/Makuo12/instrument.git
+	branch = fuzzbiosis
+[submodule "unibench/unibench"]
+	path = unibench/unibench
+	url = https://github.com/unifuzz/unibench.git

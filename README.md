@@ -1,0 +1,46 @@
+# Fuzzbiosis evaluation
+
+Artifact for reproducing the Fuzzbiosis evaluation (UniBench and Magma v1.3).
+
+```
+docker/         Dockerfile of the evaluation image (Ubuntu 24.04, LLVM 20) + pinned image digests
+scripts/        build_fuzzers.sh; lab/ (Docker) and owl/ (Apptainer + Slurm) wrappers
+fuzzers/        all fuzzers compared in the paper
+  aflplusplus/  stock AFL++ (baseline, default fork-server config)
+  hexcite/      HeXcite (binary-only, coverage-guided tracing)
+  fuzzbiosis/   Fuzzbiosis: AFLplusplus/ (fork) + instrument/
+unibench/       UniBench, pinned versions from unifuzz/unibench
+  targets/      extracted sources and per-fuzzer builds
+  seeds/        filtered seeds (finish within 100 ms on every fuzzer)
+  scripts/      common/ build+run logic, owl/ Slurm wrappers, lab/ local Linux runner
+magma-v1.3/     Magma v1.3 (HexHive/magma PR #180)
+```
+
+## Get it
+
+```bash
+git clone --recursive https://github.com/Makuo12/fuzzbiosis-eval.git
+cd fuzzbiosis-eval
+unibench/scripts/common/extract.sh
+```
+
+The fuzzers and UniBench are git submodules pinned to the commits in
+`VERSIONS.md`.
+
+## Quick start
+
+Lab machine or your own (Docker, x86-64 Linux):
+
+```bash
+scripts/lab/build_image.sh
+scripts/lab/in-container.sh scripts/build_fuzzers.sh
+```
+
+Owl cluster (Apptainer + Slurm): build the image with Docker elsewhere
+(`SAVE=1 scripts/lab/build_image.sh`), copy `images/fuzzbiosis-eval.tar` to
+`images/` on Owl, then:
+
+```bash
+scripts/owl/build_image.sh
+mkdir -p logs/slurm && sbatch scripts/owl/build_fuzzers.slurm
+```
