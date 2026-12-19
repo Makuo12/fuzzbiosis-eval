@@ -47,9 +47,16 @@ build_fuzzbiosis() {
     local wrap="$F/fuzzbiosis/instrument" aflpp="$F/fuzzbiosis/AFLplusplus"
     [[ -d "$wrap" && -d "$aflpp" ]] \
         || { echo "clone AFLplusplus and instrument into fuzzers/fuzzbiosis" >&2; return 1; }
+    # Submodules are checked out detached at the pinned commit, so check the
+    # commit, not the branch name: it must be the one this repo pins.
     for d in "$wrap" "$aflpp"; do
-        local br; br="$(git -C "$d" branch --show-current)"
-        [[ "$br" == fuzzbiosis ]] || { echo "$d is on '$br', expected fuzzbiosis" >&2; return 1; }
+        local rel="${d#$root/}" have want
+        have="$(git -C "$d" rev-parse HEAD)"
+        want="$(git -C "$root" rev-parse "HEAD:$rel")"
+        [[ "$have" == "$want" ]] || {
+            echo "$rel is at $have, but this repo pins $want" >&2
+            echo "  run: git submodule update --init $rel" >&2
+            return 1; }
     done
     cmake -S "$wrap" -B "$wrap/build" -DCMAKE_BUILD_TYPE=Release \
         -DLLVM_DIR="$("$LLVM_CONFIG" --libdir)/cmake/llvm"
