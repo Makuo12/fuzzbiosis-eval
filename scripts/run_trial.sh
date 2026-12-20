@@ -14,8 +14,10 @@
 #     2.52b: "+" = do not auto-scale, skip seeds that time out)
 #   no memory limit inside the fuzzer (-m none): the 6 GB per trial is enforced
 #     by the scheduler / container, the same way for all fuzzers
-#   no deterministic stages: -z for AFL++ and Fuzzbiosis (skip AFL++'s
-#     deterministic fuzzing), -d for HeXcite (skip AFL's deterministic stages)
+#   deterministic stages: AFL++ runs in its default mode, which in v5.03c
+#     includes the enhanced deterministic stage (no -z). Fuzzbiosis cannot run
+#     them (trap mode forces skip_deterministic; -z as in run_trap.sh).
+#     HeXcite: -d (skip AFL 2.52b's deterministic stages)
 #   seeds: unibench/seeds/<program>/ (unibench/scripts/common/fetch_seeds.sh)
 # Pin a trial to a core with CORE=<n> (taskset).
 set -euo pipefail
@@ -56,7 +58,7 @@ case "$fuzzer" in
 aflpp)
     sut="$T/aflpp/$bin"
     [[ -x "$sut" ]] || { echo "missing $sut: run build_target.sh $prog aflpp" >&2; exit 1; }
-    cmd=("$root/fuzzers/aflplusplus/afl-fuzz" -z -i "$seeds" -o "$out" -t 100 -m none
+    cmd=("$root/fuzzers/aflplusplus/afl-fuzz" -i "$seeds" -o "$out" -t 100 -m none
          -- "$sut" "${targs[@]}")
     ;;
 hexcite)
