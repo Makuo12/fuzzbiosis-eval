@@ -16,7 +16,8 @@
 #   oracle: zafl.sh <bin> oracle.zafl -t oracle -f -c fallthroughs -j
 #   tracer: zafl.sh <bin> tracer.zafl -t tracer -u -c all -j
 # Produces in targets/<prog>/hexcite/:
-#   oracle/c.out  tracer/c.out  hexcite.map  hexcite.maplog  libzafl/
+#   oracle/c.out (laid out by hexcite_layout.py; Zipr's file is c.out.packed)
+#   tracer/c.out  hexcite.map  hexcite.maplog  libzafl/
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$root/docker/versions.env"
@@ -44,8 +45,26 @@ for f in oracle/c.out tracer/c.out; do
     [[ -f "$d/$f" ]] || { echo "zafl: no $f (see ${log#$root/})" >&2; exit 1; }
 done
 
-# Oracle-to-tracer mapping, in the evaluation image (needs capstone).
 rel="${d#$root/}"
+
+# HeXcite finds oracle code in c.out at file offset vaddr - 0x400000, but Zipr
+# packs segments back to back, so after a segment with no file bytes the rest
+# sit earlier in the file. Lay the oracle out the way HeXcite expects (same
+# memory image; HeXcite untouched), then check that it behaves as before.
+"$root/scripts/lab/in-container.sh" python3 scripts/lab/hexcite_layout.py \
+    "$rel/oracle/c.out" >>"$log" 2>&1 \
+    || { echo "hexcite layout FAILED (see ${log#$root/})"; exit 1; }
+if [[ -f "$d/oracle/c.out.packed" ]]; then
+    same=$("$root/scripts/lab/in-container.sh" bash -c '
+        cd "$1"; export LD_LIBRARY_PATH="$PWD/../libzafl"
+        a=$(timeout 10 ./c.out.packed </dev/null 2>&1; echo "rc=$?")
+        b=$(timeout 10 ./c.out        </dev/null 2>&1; echo "rc=$?")
+        [[ "$a" == "$b" ]] && echo same || printf "packed: %s\nfixed:  %s\n" "$a" "$b"' \
+        _ "$rel/oracle")
+    [[ "$same" == same ]] || { echo "hexcite layout: oracle behaves differently after the fix:"; echo "$same"; exit 1; }
+fi
+
+# Oracle-to-tracer mapping, in the evaluation image (needs capstone).
 "$root/scripts/lab/in-container.sh" python3 fuzzers/hexcite/hexcite-mapper.py \
     "$rel/oracle" "$rel/tracer" "$rel/hexcite.map" "$rel/hexcite.maplog" >>"$log" 2>&1 \
     || { echo "hexcite-mapper FAILED (see ${log#$root/})"; exit 1; }
