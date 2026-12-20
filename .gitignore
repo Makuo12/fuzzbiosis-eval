@@ -3,3 +3,9 @@ unibench/targets/
 images/
 logs/
 fuzzers/**/build/
+# Fetched by unibench/scripts/common/fetch_seeds.sh
+unibench/seeds/*
+!unibench/seeds/.gitkeep
+# Fuzzing trials (scripts/run_trial.sh)
+results/
+__pycache__/

@@ -11,4 +11,5 @@ Frozen before the first trial (recorded 2026-12-19).
 | ZAFL (for HeXcite) | docker/zafl-2021 | https://git.zephyr-software.com/opensrc/zafl | 2021-09-24 (last before HeXcite's release) | 691d2c3e78a840bf02b23e1e915c2fac06125fc7 (libzafl ff34d1ce5fe361de73fb85dc7477fe83444090a9) |
 | Zipr (for HeXcite) | docker/zafl-2021 | https://git.zephyr-software.com/opensrc/zipr | 2021-09-24 | 9aeedad8 |
 | UniBench | unibench/unibench | https://github.com/unifuzz/unibench | master (pinned target versions) | 834f2975d9fe605691159b22304b8897569e0549 |
+| UniBench seeds | unibench/seeds (fetched) | https://github.com/unifuzz/seeds | master, general_evaluation/ | aa9538866cd9b611ed063e857b8a504c1bf4a4cc |
 | Magma | magma-v1.3 | https://github.com/cyruscyliu/magma (HexHive/magma PR #180) | v1.3 | 111311bee669bf1da73f494f5470903051bf6615 (not cloned yet) |

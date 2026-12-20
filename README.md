@@ -39,6 +39,16 @@ scripts/lab/build_image.sh
 scripts/lab/in-container.sh scripts/build_fuzzers.sh
 ```
 
+Then, per UniBench program (jq as the example):
+
+```bash
+unibench/scripts/common/fetch_seeds.sh jq                  # UniBench's seeds
+scripts/lab/in-container.sh scripts/build_target.sh jq     # AFL++, coverage, HeXcite, Fuzzbiosis builds
+scripts/lab/zafl_target.sh jq                              # HeXcite: ZAFL rewrite + oracle/tracer map
+scripts/lab/in-container.sh scripts/smoke.sh jq            # 2 min of each fuzzer
+scripts/lab/in-container.sh scripts/run_trial.sh jq aflpp 1   # one 24 h trial
+```
+
 Owl cluster (Apptainer + Slurm): build the image with Docker elsewhere
 (`SAVE=1 scripts/lab/build_image.sh`), copy `images/fuzzbiosis-eval.tar` to
 `images/` on Owl, then:
