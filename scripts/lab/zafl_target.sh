@@ -57,8 +57,9 @@ rel="${d#$root/}"
 if [[ -f "$d/oracle/c.out.packed" ]]; then
     same=$("$root/scripts/lab/in-container.sh" bash -c '
         cd "$1"; export LD_LIBRARY_PATH="$PWD/../libzafl"
-        a=$(timeout 10 ./c.out.packed </dev/null 2>&1; echo "rc=$?")
-        b=$(timeout 10 ./c.out        </dev/null 2>&1; echo "rc=$?")
+        # Same argv[0] for both: programs print their own name in usage text.
+        a=$(timeout 10 bash -c "exec -a target ./c.out.packed" </dev/null 2>&1; echo "rc=$?")
+        b=$(timeout 10 bash -c "exec -a target ./c.out"        </dev/null 2>&1; echo "rc=$?")
         [[ "$a" == "$b" ]] && echo same || printf "packed: %s\nfixed:  %s\n" "$a" "$b"' \
         _ "$rel/oracle")
     [[ "$same" == same ]] || { echo "hexcite layout: oracle behaves differently after the fix:"; echo "$same"; exit 1; }
