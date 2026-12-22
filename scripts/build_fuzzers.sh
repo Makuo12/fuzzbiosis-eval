@@ -12,8 +12,10 @@
 #                build used to measure RQ3)
 #   hexcite      hexcite-afl (AFL 2.52b based) and its tools. The ZAFL
 #                rewriting of each target happens per target, later.
-#   fuzzbiosis   the instrument/ LLVM pass plugin and tools. Fuzzbiosis's
-#                afl-fuzz links the target in, so it is built per target.
+#   fuzzbiosis   the instrument/ LLVM pass plugin, and the plain afl-fuzz of
+#                the "fuzzer" branch (AFLplusplus-fuzzer), which drives the
+#                fork-server targets. The in-process afl-fuzz ("fuzzbiosis"
+#                branch) links the target in, so it is built per target.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -45,11 +47,12 @@ build_hexcite() {
 
 build_fuzzbiosis() {
     local wrap="$F/fuzzbiosis/instrument" aflpp="$F/fuzzbiosis/AFLplusplus"
-    [[ -d "$wrap" && -d "$aflpp" ]] \
-        || { echo "clone AFLplusplus and instrument into fuzzers/fuzzbiosis" >&2; return 1; }
+    local fsrv="$F/fuzzbiosis/AFLplusplus-fuzzer"
+    [[ -e "$wrap/.git" && -e "$aflpp/.git" && -e "$fsrv/.git" ]] \
+        || { echo "missing Fuzzbiosis submodules: run git submodule update --init" >&2; return 1; }
     # Submodules are checked out detached at the pinned commit, so check the
     # commit, not the branch name: it must be the one this repo pins.
-    for d in "$wrap" "$aflpp"; do
+    for d in "$wrap" "$aflpp" "$fsrv"; do
         local rel="${d#$root/}" have want
         have="$(git -C "$d" rev-parse HEAD)"
         want="$(git -C "$root" rev-parse "HEAD:$rel")"
@@ -62,6 +65,13 @@ build_fuzzbiosis() {
         -DLLVM_DIR="$("$LLVM_CONFIG" --libdir)/cmake/llvm"
     cmake --build "$wrap/build" -j"$jobs"
     [[ -f "$wrap/build/Fuzzbiosis.so" ]] || { echo "missing Fuzzbiosis.so" >&2; return 1; }
+
+    # Fork-server afl-fuzz. Clean first: -flto objects only link with the GCC
+    # that made them.
+    rm -f "$fsrv"/src/*.o "$fsrv/afl-fuzz"
+    make -C "$fsrv" afl-fuzz NO_PYTHON=1 NO_NYX=1 CC="$(command -v gcc)" || return 1
+    grep -a "trap_det_log" "$fsrv/afl-fuzz" >/dev/null \
+        || { echo "$fsrv/afl-fuzz has no trap-mode deterministic stages" >&2; return 1; }
 }
 
 which=("$@")

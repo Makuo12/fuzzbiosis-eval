@@ -8,8 +8,11 @@ scripts/        build_fuzzers.sh; lab/ (Docker) and owl/ (Apptainer + Slurm) wra
 fuzzers/        all fuzzers compared in the paper
   aflplusplus/  stock AFL++ (baseline, default fork-server config)
   hexcite/      HeXcite (binary-only, coverage-guided tracing)
-  fuzzbiosis/   Fuzzbiosis: AFLplusplus/ (fork) + instrument/
+  fuzzbiosis/   Fuzzbiosis: instrument/, AFLplusplus/ (in-process, branch fuzzbiosis)
+                and AFLplusplus-fuzzer/ (fork-server modes, branch fuzzer)
 unibench/       UniBench, pinned versions from unifuzz/unibench
+  build/        one build script per program: how it is built for every fuzzer
+  harness/      target arguments for the fork-server harness
   targets/      extracted sources and per-fuzzer builds
   seeds/        filtered seeds (finish within 100 ms on every fuzzer)
   scripts/      common/ build+run logic, owl/ Slurm wrappers, lab/ local Linux runner
@@ -43,7 +46,7 @@ Then, per UniBench program (jq as the example):
 
 ```bash
 unibench/scripts/common/fetch_seeds.sh jq                  # UniBench's seeds
-scripts/lab/in-container.sh scripts/build_target.sh jq     # AFL++, coverage, HeXcite, Fuzzbiosis builds
+scripts/lab/in-container.sh unibench/build/jq.sh           # AFL++, coverage, HeXcite, Fuzzbiosis builds
 scripts/lab/zafl_target.sh jq                              # HeXcite: ZAFL rewrite + oracle/tracer map
 scripts/lab/in-container.sh scripts/smoke.sh jq            # 2 min of each fuzzer
 scripts/lab/in-container.sh scripts/run_trial.sh jq aflpp 1   # one 24 h trial

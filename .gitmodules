@@ -15,3 +15,7 @@
 [submodule "unibench/unibench"]
 	path = unibench/unibench
 	url = https://github.com/unifuzz/unibench.git
+[submodule "fuzzers/fuzzbiosis/AFLplusplus-fuzzer"]
+	path = fuzzers/fuzzbiosis/AFLplusplus-fuzzer
+	url = https://github.com/Makuo12/AFLplusplus.git
+	branch = fuzzer

@@ -2,7 +2,21 @@
 # One fuzzing trial of one fuzzer on one UniBench program. Run inside the
 # container (scripts/lab/in-container.sh or scripts/owl/in-container.sh):
 #
-#   scripts/run_trial.sh <program> <aflpp|hexcite|fuzzbiosis> <trial> [seconds]
+#   scripts/run_trial.sh <program> <fuzzer> <trial> [seconds]
+#
+#   Fuzzer            What it is
+#   aflpp             stock AFL++, its defaults: deterministic stages ON
+#                     (the MendelFuzz ones)
+#   hexcite           HeXcite, its defaults: deterministic stages ON
+#   fuzzbiosis        Fuzzbiosis, in-process ("fuzzbiosis" branch): no
+#                     deterministic stages, its trap mode turns them off
+#   Fork-server Fuzzbiosis ("fuzzer" branch), full coverage. Names and
+#   settings as in instrument/det.slurm; "_de" = with de-instrumentation:
+#   cgt_all_crit[_de]    deterministic stages ON, on critical bytes of
+#                        selected seeds only (AFL_TRAP_DET=critical)
+#   cgt_all_det[_de]     deterministic stages ON, on every byte
+#                        (AFL_TRAP_DET=plain)
+#   cgt_all_nodet[_de]   no deterministic stages (-z)
 #
 # seconds defaults to 86400 (24 h). Output: results/<program>/<fuzzer>/trial-<N>/
 #   out/       the fuzzer's output directory (queue, crashes, fuzzer_stats, ...)
@@ -14,14 +28,12 @@
 #     2.52b: "+" = do not auto-scale, skip seeds that time out)
 #   no memory limit inside the fuzzer (-m none): the 6 GB per trial is enforced
 #     by the scheduler / container, the same way for all fuzzers
-#   every fuzzer runs in its default mode (no -z / -d). Deterministic stages
-#     are therefore on for AFL++ and HeXcite; Fuzzbiosis's trap mode turns
-#     them off itself (afl-fuzz-trap.c)
+#   deterministic stages: see the table above
 #   seeds: unibench/seeds/<program>/ (unibench/scripts/common/fetch_seeds.sh)
 # Pin a trial to a core with CORE=<n> (taskset).
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-prog="${1:?usage: run_trial.sh <program> <aflpp|hexcite|fuzzbiosis> <trial> [seconds]}"
+prog="${1:?usage: run_trial.sh <program> <fuzzer> <trial> [seconds]}"
 fuzzer="${2:?fuzzer}"
 trial="${3:?trial number}"
 secs="${4:-86400}"
@@ -56,7 +68,7 @@ pin=(); [[ -n "${CORE:-}" ]] && pin=(taskset -c "$CORE")
 case "$fuzzer" in
 aflpp)
     sut="$T/aflpp/$bin"
-    [[ -x "$sut" ]] || { echo "missing $sut: run build_target.sh $prog aflpp" >&2; exit 1; }
+    [[ -x "$sut" ]] || { echo "missing $sut: run unibench/build/$prog.sh aflpp" >&2; exit 1; }
     cmd=("$root/fuzzers/aflplusplus/afl-fuzz" -i "$seeds" -o "$out" -t 100 -m none
          -- "$sut" "${targs[@]}")
     ;;
@@ -87,7 +99,7 @@ fuzzbiosis)
     run="$res/run"
     mkdir -p "$run/bin"
     for f in fuzzbiosis.ll remove_edge fuzzbiosis.o track.o fuzzbiosis-archive.sh fuzzbiosis.deinstr.env; do
-        cp "$O/$f" "$run/" || { echo "missing $O/$f: run build_target.sh $prog fuzzbiosis" >&2; exit 1; }
+        cp "$O/$f" "$run/" || { echo "missing $O/$f: run unibench/build/$prog.sh fuzzbiosis" >&2; exit 1; }
     done
     cp "$fb/afl-fuzz" "$fb/afl-fuzz-relink.sh" "$run/bin/"
     records="$res/trap_records"; mkdir -p "$records"
@@ -106,8 +118,71 @@ fuzzbiosis)
     cmd=("$run/bin/afl-fuzz" -i "$seeds" -o "$out" -t 100 -m none -- /proc/self/exe)
     cd "$run"
     ;;
+cgt_all_nodet|cgt_all_nodet_de|cgt_all_det|cgt_all_det_de|cgt_all_crit|cgt_all_crit_de)
+    # Fork-server Fuzzbiosis, set up as in instrument/det.slurm. The same
+    # target and afl-fuzz for all six; the name gives the deterministic style
+    # and whether de-instrumentation is on (_de).
+    [[ $stdin_input == 0 ]] || { echo "$prog: stdin targets are not supported by Fuzzbiosis yet" >&2; exit 1; }
+    ELF="ipc_forkserver_all"
+    O="$T/fuzzbiosis/output"
+    fsrv_afl="$root/fuzzers/fuzzbiosis/AFLplusplus-fuzzer/afl-fuzz"
+    # An older afl-fuzz would ignore AFL_TRAP_DET without a word.
+    grep -qa "trap_det_log" "$fsrv_afl" \
+        || { echo "missing $fsrv_afl, or it has no AFL_TRAP_DET: run build_fuzzers.sh fuzzbiosis" >&2; exit 1; }
+    # An older target would get "<input> /dev/null" as its arguments.
+    grep -qa "FUZZBIOSIS_TARGET_ARGS" "$O/$ELF.elf" \
+        || { echo "missing $O/$ELF.elf, or it is an old build: run unibench/build/$prog.sh fuzzbiosis" >&2; exit 1; }
+
+    style="${fuzzer#cgt_all_}"
+    deinstr=0; [[ "$style" == *_de ]] && deinstr=1
+    style="${style%_de}"
+    det_args=()
+    case "$style" in
+    nodet) det_args=(-z) ;;
+    det)   export AFL_TRAP_DET=plain ;;
+    crit)  export AFL_TRAP_DET=critical
+           # Seed selection: threshold = 1/DIV of the first seed's new traps,
+           # x0.75 every DECAY_MIN minutes without a selection.
+           export AFL_TRAP_DET_DIV="${TRAP_DET_DIV:-100}"
+           export AFL_TRAP_DET_DECAY_MIN="${TRAP_DET_DECAY_MIN:-30}" ;;
+    esac
+
+    # Private copies: de-instrumentation replaces the target during fuzzing.
+    run="$res/run"; mkdir -p "$run/bin"
+    files=("$ELF.elf")
+    [[ $deinstr == 1 ]] && files+=("$ELF.ll" "$ELF.deinstr.env" remove_edge shared.bc forkserver.bc)
+    for f in "${files[@]}"; do
+        cp "$O/$f" "$run/" || { echo "missing $O/$f: run unibench/build/$prog.sh fuzzbiosis" >&2; exit 1; }
+    done
+    cp "$fsrv_afl" "$run/bin/"
+
+    records="$res/trap_records"; mkdir -p "$records"
+    export AFL_TRAP_MODE=1 AFL_MAP_SIZE=65536
+    export LOG_FILE="$res/fuzzer_log_file"
+    if [[ $deinstr == 1 ]]; then
+        export AFL_NO_FASTRESUME=1 FOR_DE_INSTRUMENT=1
+        export META_DATA_FILE="$records/fuzzer_meta_data.txt"
+        export LOOP_THRESHOLD_FILE="$records/fuzzer_loop_threshold.txt"
+        : >"$META_DATA_FILE"; : >"$LOOP_THRESHOLD_FILE"
+        export OUTPUT_HOME="$run"
+        # shellcheck source=/dev/null
+        source "$run/$ELF.deinstr.env"
+        export DE_EDGE_MAX=4000
+    else
+        # The harness still needs its record files (oracle mode).
+        export ORACLE_META_DATA_FILE="$records/oracle_meta_data.txt"
+        export ORACLE_LOOP_THRESHOLD_FILE="$records/oracle_loop_threshold.txt"
+        : >"$ORACLE_META_DATA_FILE"; : >"$ORACLE_LOOP_THRESHOLD_FILE"
+    fi
+    # The harness takes only the input path; the target's own arguments are
+    # in FUZZBIOSIS_TARGET_ARGS (unibench/harness/target_args.c).
+    export FUZZBIOSIS_TARGET_ARGS="${targs[*]}"
+    cmd=("$run/bin/afl-fuzz" "${det_args[@]}" -i "$seeds" -o "$out" -t 100 -m none
+         -- "$run/$ELF.elf" @@)
+    cd "$run"
+    ;;
 *)
-    echo "unknown fuzzer: $fuzzer (aflpp, hexcite, fuzzbiosis)" >&2; exit 1 ;;
+    echo "unknown fuzzer: $fuzzer (see the top of scripts/run_trial.sh)" >&2; exit 1 ;;
 esac
 
 {
@@ -116,7 +191,7 @@ esac
     echo "seeds: $(ls "$seeds" | wc -l) files in ${seeds#$root/}"
     echo "stdin input: $stdin_input"
     echo "cmd: ${pin[*]} ${cmd[*]}"
-    env | grep -E '^(AFL_|FUZZBIOSIS_|DE_|FOR_DE|OUTPUT_HOME|META_DATA|LOOP_THRESHOLD|LD_LIBRARY_PATH)' | sort
+    env | grep -E '^(AFL_|FUZZBIOSIS_|DE_|FOR_DE|OUTPUT_HOME|META_DATA|LOOP_THRESHOLD|ORACLE_|LD_LIBRARY_PATH)' | sort
 } >"$res/cmd.txt"
 
 echo "$prog $fuzzer trial $trial: ${secs}s -> ${res#$root/}"

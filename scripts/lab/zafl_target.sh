@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rewrite a target for HeXcite with ZAFL, then map oracle to tracer.
-# Run on the host (needs Docker), after scripts/build_target.sh <prog> hexcite:
+# Run on the host (needs Docker), after unibench/build/<prog>.sh hexcite:
 #
 #   scripts/lab/zafl_target.sh jq
 #
@@ -23,8 +23,9 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$root/docker/versions.env"
 prog="${1:?usage: zafl_target.sh <program>}"
 d="$root/unibench/targets/$prog/hexcite"
-bin="$(cd "$root/unibench/recipes" && ( source "$prog.sh"; basename "$BIN" ))"
-[[ -x "$d/$bin" ]] || { echo "missing $d/$bin: run build_target.sh $prog hexcite first" >&2; exit 1; }
+bin="$(awk -F'\t' -v p="$prog" '$1 == p { print $4 }' "$root/unibench/targets.tsv")"
+[[ -n "$bin" ]] || { echo "$prog: not in unibench/targets.tsv" >&2; exit 1; }
+[[ -x "$d/$bin" ]] || { echo "missing $d/$bin: run unibench/build/$prog.sh hexcite first" >&2; exit 1; }
 mkdir -p "$root/logs/build/$prog"
 log="$root/logs/build/$prog/zafl.log"
 

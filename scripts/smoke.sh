@@ -4,6 +4,10 @@
 #
 #   scripts/smoke.sh <program> [seconds per fuzzer, default 120] [fuzzers...]
 #
+# Default fuzzers: aflpp, hexcite, fuzzbiosis (in-process) and cgt_all_crit_de
+# (fork-server Fuzzbiosis with deterministic stages and de-instrumentation).
+# scripts/run_trial.sh lists the others.
+#
 # Uses scripts/run_trial.sh with trial name "smoke" (results/<program>/<fuzzer>/
 # trial-smoke/, replaced on every smoke run). The fuzzers run one after another.
 set -uo pipefail
@@ -11,7 +15,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 prog="${1:?usage: smoke.sh <program> [seconds] [fuzzers...]}"
 secs="${2:-120}"
 shift $(( $# >= 2 ? 2 : 1 ))
-fuzzers=("$@"); [[ ${#fuzzers[@]} -gt 0 ]] || fuzzers=(aflpp hexcite fuzzbiosis)
+fuzzers=("$@"); [[ ${#fuzzers[@]} -gt 0 ]] || fuzzers=(aflpp hexcite fuzzbiosis cgt_all_crit_de)
 
 stat() { grep -m1 "^$2 *:" "$1" 2>/dev/null | sed 's/^[^:]*: *//'; }
 
@@ -33,8 +37,8 @@ for f in "${fuzzers[@]}"; do
         st=FAIL; execs=-; eps=-; corpus=-; crashes=-; hangs=-
         note="no fuzzer_stats: see ${d#$root/}/run.log"
     fi
-    summary+=("$(printf '%-11s %-6s %10s %10s %8s %8s %8s  %s' "$f" "$st" "$execs" "$eps" "$corpus" "$crashes" "$hangs" "$note")")
+    summary+=("$(printf '%-15s %-6s %10s %10s %8s %8s %8s  %s' "$f" "$st" "$execs" "$eps" "$corpus" "$crashes" "$hangs" "$note")")
 done
 echo
-printf '%-11s %-6s %10s %10s %8s %8s %8s  %s\n' fuzzer status execs exec/s corpus crashes hangs note
+printf '%-15s %-6s %10s %10s %8s %8s %8s  %s\n' fuzzer status execs exec/s corpus crashes hangs note
 printf '%s\n' "${summary[@]}"
