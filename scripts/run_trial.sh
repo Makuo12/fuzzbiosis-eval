@@ -66,6 +66,11 @@ hexcite)
         [[ -e "$h/$f" ]] || { echo "missing $h/$f: run scripts/lab/zafl_target.sh $prog" >&2; exit 1; }
     done
     export LD_LIBRARY_PATH="$h/libzafl${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    # HeXcite as released accepts only Mach-O (macOS) files in check_binary()
+    # and rejects every Linux binary. Its own switch skips that check, which
+    # otherwise only looks for AFL instrumentation, ASan and persistent mode
+    # (none used here), so HeXcite's code stays unmodified.
+    export AFL_SKIP_BIN_CHECK=1
     # The binary after "--" is only a placeholder: hexcite-afl runs the
     # oracle (-O) and tracer (-T) it copies into its output directory.
     cmd=("$root/fuzzers/hexcite/hexcite-afl" -i "$seeds" -o "$out" -t 100+ -m none
