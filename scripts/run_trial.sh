@@ -14,10 +14,9 @@
 #     2.52b: "+" = do not auto-scale, skip seeds that time out)
 #   no memory limit inside the fuzzer (-m none): the 6 GB per trial is enforced
 #     by the scheduler / container, the same way for all fuzzers
-#   deterministic stages: AFL++ runs in its default mode, which in v5.03c
-#     includes the enhanced deterministic stage (no -z). Fuzzbiosis cannot run
-#     them (trap mode forces skip_deterministic; -z as in run_trap.sh).
-#     HeXcite: -d (skip AFL 2.52b's deterministic stages)
+#   every fuzzer runs in its default mode (no -z / -d). Deterministic stages
+#     are therefore on for AFL++ and HeXcite; Fuzzbiosis's trap mode turns
+#     them off itself (afl-fuzz-trap.c)
 #   seeds: unibench/seeds/<program>/ (unibench/scripts/common/fetch_seeds.sh)
 # Pin a trial to a core with CORE=<n> (taskset).
 set -euo pipefail
@@ -69,7 +68,7 @@ hexcite)
     export LD_LIBRARY_PATH="$h/libzafl${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     # The binary after "--" is only a placeholder: hexcite-afl runs the
     # oracle (-O) and tracer (-T) it copies into its output directory.
-    cmd=("$root/fuzzers/hexcite/hexcite-afl" -d -i "$seeds" -o "$out" -t 100+ -m none
+    cmd=("$root/fuzzers/hexcite/hexcite-afl" -i "$seeds" -o "$out" -t 100+ -m none
          -O "$h/oracle/c.out" -T "$h/tracer/c.out" -B "$h/hexcite.map"
          -- "$h/oracle/c.out" "${targs[@]}")
     ;;
@@ -99,7 +98,7 @@ fuzzbiosis)
     source "$run/fuzzbiosis.deinstr.env"
     export DE_EDGE_MAX=4000
     export FUZZBIOSIS_TARGET_ARGS="${targs[*]}"   # @@ = the in-memory input
-    cmd=("$run/bin/afl-fuzz" -z -i "$seeds" -o "$out" -t 100 -m none -- /proc/self/exe)
+    cmd=("$run/bin/afl-fuzz" -i "$seeds" -o "$out" -t 100 -m none -- /proc/self/exe)
     cd "$run"
     ;;
 *)
